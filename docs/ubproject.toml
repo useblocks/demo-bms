@@ -56,6 +56,16 @@ ignore = ["build.pdf_diagram_unrendered"]
 codes = ["needs.schema_network_warning"]
 contains = "REQ_CELL_BALANCING_WINDOW:satisfies (incoming)"
 
+# The SECOND standing demo gap, on the customer path: CUST_SOC_RESOLUTION is a
+# customer requirement deliberately left without a software requirement, so the
+# customer path has a real, undecomposed need to show next to the cell-balancing
+# one. `coverage-customer_req-refines-back` in schemas.json reports it. Scoped to
+# one need on one link, for the reasons above. DELETE THIS ENTRY when a swreq
+# refines CUST_SOC_RESOLUTION.
+[[lint.message-ignores]]
+codes = ["needs.schema_network_warning"]
+contains = "CUST_SOC_RESOLUTION:refines (incoming)"
+
 # The 3 `needuml` component diagrams under specs/*/architecture.rst hit the same
 # limitation under a different code: the PDF builder does not handle the directive
 # at all yet. Scoped to `needuml` so that any OTHER unhandled directive still fails
@@ -401,6 +411,7 @@ nullable = false
 schema = { type = "string", enum = [
   "",
   "user_story",
+  "customer_req",
   "req",
   "arch",
   "swreq",
@@ -484,6 +495,16 @@ schema = { type = "string", enum = ["", "NMC", "LFP"] }
 # last level that states testable behaviour, so it is the level code realises and the
 # level a test can assert against. That is what closes the V at its point.
 #
+# TWO ENTRY PATHS INTO `swreq`. Next to the spine above, a second, short path runs
+#
+#     customer requirements -> software requirements
+#
+# A `customer_req` is a requirement handed over by a customer. It is a ROOT of its
+# own: it traces to no user story, no req and no arch, and a swreq derived from it
+# `refines` the customer_req directly. So a swreq has exactly one parent, either an
+# `arch` (the spine) or a `customer_req` (the customer path), and from the swreq
+# down both paths are the same: code implements it, tests verify it.
+#
 # Both lower arms are IMPL-/TESTS-AS-NEEDS: a one-line codelinks marker in source
 # materialises a real need carrying its trace link, gated by the stage's trace edge.
 # This replaces the earlier `@need-ids:` `code_url` back-attach (implementation arm)
@@ -501,6 +522,16 @@ title = "User Story"
 prefix = "US_"
 color="#FDE68A"
 style="usecase"
+
+# The ROOT of the customer path: a requirement as the customer handed it over. It
+# links to nothing above it (no user story, no req, no arch) and is refined
+# straight into software requirements. See TWO ENTRY PATHS above.
+[[needs.types]]
+directive = "customer_req"
+title = "Customer Requirement"
+prefix = "CUST_"
+color="#F9A8D4"
+style="file"
 
 [[needs.types]]
 directive = "req"
@@ -523,8 +554,9 @@ style="node"
 # The BOTTOM of the decomposition arm. A software requirement states the testable
 # behaviour of ONE architecture element: what the component shall do, across which
 # interface, with which data, under which timing / resource / accuracy bound. It
-# `refines` the `arch` it details, and it is the level BOTH lower arms attach to —
-# `impl` implements a swreq, `test` verifies a swreq.
+# `refines` the `arch` it details — or, on the customer path, the `customer_req` it
+# was derived from — and it is the level BOTH lower arms attach to: `impl`
+# implements a swreq, `test` verifies a swreq.
 [[needs.types]]
 directive = "swreq"
 title = "Software Requirement"
@@ -668,10 +700,11 @@ outgoing = "traces_to"
 incoming = "satisfied_by"
 outgoing = "satisfies"
 
-# The software-requirement link: a `swreq` need's outgoing `refines` points at the
-# `arch` element whose behaviour it pins down. Deliberately NOT a second use of
-# `satisfies`: one link name per level keeps a trace query unambiguous about which
-# rung of the V it is walking.
+# The software-requirement link: a `swreq` need's outgoing `refines` points at its
+# ONE parent — the `arch` element whose behaviour it pins down, or the
+# `customer_req` it was derived from. Deliberately NOT a second use of `satisfies`:
+# one link name per level keeps a trace query unambiguous about which rung of the V
+# it is walking. The target's type says which entry path the swreq came in on.
 [needs.links.refines]
 incoming = "refined_by"
 outgoing = "refines"
@@ -944,8 +977,11 @@ projects = ["code"]
 #     swreq it covers. The stage's bidirectional `verifies` trace edge counts the
 #     swreq's incoming `verifies_back`,
 # so every software requirement is both implemented AND verified.
+#
+# The customer path adds one root stage, `customer_reqs`, which feeds `swreqs`
+# directly (see TWO ENTRY PATHS above and the SOFTWARE REQUIREMENTS STAGE below).
 
-# The spec needs (user_story, req, arch, swreq) are exempt from the orphan gate: they
+# The spec needs (user_story, customer_req, req, arch, swreq) are exempt from the orphan gate: they
 # are decomposition artefacts, gated by their own trace edges, not by code coverage.
 # `impl` and `test` are NOT exempt — they must trace UP to the swreq they cover.
 # `risk` and `decision` are not exempt either, which is why the two optional stages
@@ -966,7 +1002,7 @@ projects = ["code"]
 # to hold it to. Its own gate is `change_incomplete`, which reports an approved or
 # executed change request until it is closed.
 [workflow]
-orphan_exempt_types = ["user_story", "req", "arch", "swreq", "gap", "change_request"]
+orphan_exempt_types = ["user_story", "customer_req", "req", "arch", "swreq", "gap", "change_request"]
 
 # `[workflow.lifecycle] states` IS DELIBERATELY NOT SET, and the reason is worth
 # recording so it is not "fixed" later.
@@ -1062,14 +1098,31 @@ min = 1
 up = "req"
 
 # --- SOFTWARE REQUIREMENTS STAGE (bottom of the decomposition arm) ---
-# This stage turns each architecture element into the testable behaviour it owes. It
-# is the LAST spec level, and the level both lower arms attach to: `code` implements a
-# swreq and `tests` verifies a swreq. The bidirectional `refines` trace edge UP to
-# `arch` gates both directions — every swreq must refine an arch, and every arch must
-# be refined by at least one swreq, so no component is left without stated behaviour.
+# This stage turns each architecture element — or each customer requirement — into
+# the testable behaviour it owes. It is the LAST spec level, and the level both lower
+# arms attach to: `code` implements a swreq and `tests` verifies a swreq.
+#
+# WHY BOTH TRACE EDGES ARE `outgoing`, NOT `both`. A swreq has ONE parent, an `arch`
+# OR a `customer_req`. The workflow engine cannot express "or": every edge of a stage
+# applies to every need the stage produces, and a `both` edge is an obligation in
+# BOTH directions. So a `both` edge to `arch` would demand an arch above every
+# customer-path swreq, and one to `customer_req` would demand a customer requirement
+# above every spine swreq. Measured with ubc 0.39: two stages producing `swreq` stack
+# their gates the same way, and a `swreq` sub-type (`inherits`) does not help either,
+# because the engine matches the far end of `implements` / `verifies` by exact type,
+# so code and tests would no longer count it.
+#
+# `outgoing` edges raise no gap; they only tell the authoring agent which links the
+# need may carry. The rule is enforced in schemas.json instead, which CAN say "or":
+#   - `trace-swreq-refines`               (violation) every swreq refines one arch OR customer_req
+#   - `coverage-arch-refines-back`        (warning)   every arch is refined by a swreq
+#   - `coverage-customer_req-refines-back` (warning)  every customer_req is refined by a swreq
+# Both warnings fail `ubc check` (it exits 1 on a warning) and show in the editor.
+# The price: `ubc agent gaps` / `next` no longer report a missing swreq below an arch
+# or a customer requirement. Code and tests stay fully gated by the engine.
 [[workflow.stages]]
 author_skill = "draft-requirement"
-authoring = "Decompose each architecture element into the software requirements it owes: the behaviour the component shall implement, the interfaces and signals it exchanges, its error and degraded-mode handling, and the timing, accuracy and resource bounds that constrain it. One shall-clause per requirement."
+authoring = "Decompose each parent into the software requirements it owes. The parent is EITHER an architecture element OR a customer requirement, never both: link each swreq with `refines` to exactly one of them. For an architecture element, state the behaviour the component shall implement, the interfaces and signals it exchanges, its error and degraded-mode handling, and the timing, accuracy and resource bounds that constrain it. For a customer requirement, turn the customer's wording into testable software behaviour with the same precision. One shall-clause per requirement."
 depends_on = ["archs"]
 id = "swreqs"
 produces = "swreq"
@@ -1081,10 +1134,16 @@ path = "specs/{stream}/software_requirements.rst"
 scope = "stream"
 
 [[workflow.stages.trace]]
-direction = "both"
+direction = "outgoing"
 link = "refines"
 min = 1
 up = "arch"
+
+[[workflow.stages.trace]]
+direction = "outgoing"
+link = "refines"
+min = 1
+up = "customer_req"
 
 # --- CODE STAGE (the implementation arm) ---
 # This stage PRODUCES an `impl` need authored as a one-line codelinks marker in the
@@ -1151,7 +1210,8 @@ up = "swreq"
 #
 # One entry per type a review-carrying stage `produces` above: `req` (reqs,
 # review-requirement), `arch` (archs, review-arch), `swreq` (swreqs,
-# review-requirement), `user_story` (user_stories, review-feat), and `decision`
+# review-requirement), `customer_req` (customer_reqs, review-requirement),
+# `user_story` (user_stories, review-feat), and `decision`
 # (decisions, review-decision).
 # `impl` / `test` / `risk` carry no `review_skill` and so need no pack.
 [quality]
@@ -1163,6 +1223,10 @@ criteria_file = "quality/requirement.toml"
 # `swreq` is requirement-shaped (one shall-clause, testable, traced to a parent), so
 # it reuses the requirement pack rather than duplicating a near-identical rubric.
 [quality.type_configs.swreq]
+criteria_file = "quality/requirement.toml"
+
+# `customer_req` is requirement-shaped too, so it shares the same pack.
+[quality.type_configs.customer_req]
 criteria_file = "quality/requirement.toml"
 
 [quality.type_configs.arch]
@@ -1288,6 +1352,9 @@ swreqs = { file = "queries/testcov_swreqs.cypher" }
 reqs = { file = "queries/testcov_reqs.cypher" }
 
 [studio.types.user_story]
+level = "SYS.1"
+
+[studio.types.customer_req]
 level = "SYS.1"
 
 [studio.types.req]
