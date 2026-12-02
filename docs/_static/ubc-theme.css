@@ -1,0 +1,98 @@
+/*
+ * useblocks branding for the `ubc build html` site (`ubc script html`).
+ *
+ * The same identity as the ubCode and Sphinx-Needs documentation: one accent
+ * pair per theme — useblocks purple #583eff on light, neon #e4ff3e on dark —
+ * with everything else derived from it. Adapted from ubCode's own
+ * docs/source/_static/ubc-theme.css.
+ *
+ * Wired up by `[build.html] extra_css` in ../ubproject.toml and written
+ * entirely against the documented theming surface: the `--ubc-*` custom
+ * properties and the `ub-*` class names of the built-in stylesheet. Nothing
+ * here reaches into one of its rules, so a ubc upgrade cannot silently break it.
+ *
+ * The theme-aware tokens are set in all three places the built-in stylesheet
+ * declares them (`:root`, the `data-theme="dark"` override and the
+ * `prefers-color-scheme` override). The built-in's two dark selectors are more
+ * specific than a bare `:root`, so a token set only there would snap back to
+ * the default in dark mode.
+ *
+ * NOT used by the Sphinx / ubTrace build: conf.py sets no `html_static_path`
+ * entry or `html_css_files` for it, and that build keeps its own theme.
+ */
+
+:root {
+  /* The identity. One accent pair per theme; everything else is derived. */
+  --ub-brand-main: #583eff;
+  --ub-brand-muted: #b7a3ff;
+
+  --ubc-brand: var(--ub-brand-main);
+
+  /* The link model: links read as ordinary text, marked by a coloured
+   * UNDERLINE instead of coloured text (see `.ub-content` below), so a page
+   * full of need-id cross-references — every table here — stays readable. */
+  --ubc-link: var(--ubc-fg);
+  --ubc-link-hover: var(--ubc-fg);
+  --ubc-link-visited: var(--ubc-fg);
+
+  /* Note admonitions carry the brand accent. The built-in sheet declares
+   * `--ubc-note` on `:root` only, so this one assignment is never
+   * out-specified, and it follows the per-theme `--ub-brand-main` below. */
+  --ubc-note: var(--ub-brand-main);
+
+  /* The sidebar row under the pointer, and the anchored heading, take a faint
+   * brand tint. 12 % rather than 20 %: the neon dark accent reads as khaki
+   * when it is any stronger. */
+  --ubc-nav-hover-bg: color-mix(in srgb, var(--ub-brand-main) 12%, transparent);
+  --ubc-highlight-on-target: color-mix(in srgb, var(--ub-brand-main) 18%, transparent);
+}
+
+/* Dark, two ways: the reader chose it with the theme toggle (`data-theme`), or
+ * their system prefers dark and they have not overridden it. Wrapped in
+ * `@media not print` so a printout always uses the light identity. */
+@media not print {
+  :root[data-theme="dark"] {
+    --ub-brand-main: #e4ff3e;
+    --ub-brand-muted: #b3bb00;
+
+    --ubc-brand: var(--ub-brand-main);
+    --ubc-link: var(--ubc-fg);
+    --ubc-link-hover: var(--ubc-fg);
+    --ubc-link-visited: var(--ubc-fg);
+    --ubc-highlight-on-target: color-mix(in srgb, var(--ub-brand-main) 15%, transparent);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ub-brand-main: #e4ff3e;
+      --ub-brand-muted: #b3bb00;
+
+      --ubc-brand: var(--ub-brand-main);
+      --ubc-link: var(--ubc-fg);
+      --ubc-link-hover: var(--ubc-fg);
+      --ubc-link-visited: var(--ubc-fg);
+      --ubc-highlight-on-target: color-mix(in srgb, var(--ub-brand-main) 15%, transparent);
+    }
+  }
+}
+
+/* The sidebar logo at the size the useblocks furo sites use (furo's 100 %
+ * makes it too big). */
+.ub-brand-logo {
+  max-width: 82%;
+}
+
+/* Content links: text in the body colour, underlined in the muted accent,
+ * with the full accent on hover. The underline colour is the built-in
+ * `--ubc-link-underline` token, set on the CONTENT column so it reaches the
+ * page's links and not the site chrome. Hover and underline weight have no
+ * token, so they stay rules. */
+.ub-content {
+  --ubc-link-underline: var(--ub-brand-muted);
+}
+.ub-content a {
+  text-decoration-thickness: 0.1em;
+}
+.ub-content a:hover {
+  text-decoration-color: var(--ub-brand-main);
+}

@@ -41,7 +41,9 @@ testpaths = ["tests"]
 [project.optional-dependencies]
 ubtrace = [
     "sphinx>=8.0,<9",
-    "sphinx-needs>=8.3,<9",     # reads [needs] from ubproject.toml
+    # `[plotting]` pulls in matplotlib, which draws the needpie / needbar charts
+    # on docs/specs/_global/test_coverage.rst. Without it the build fails (-W).
+    "sphinx-needs[plotting]>=8.3,<9",  # reads [needs] from ubproject.toml
     "sphinx-codelinks>=1.2",    # reads [codelinks] from ubproject.toml
     # Reads [test_reports] from ubproject.toml. Held below 3: 3.x needs sphinx-needs 9.
     "sphinx-test-reports>=2.0,<3",

@@ -124,6 +124,19 @@ report = "ubc report traceability_coverage"
 release-check = "ubc agent release-check --with-verdicts --baseline .pharaoh/gap-baseline.json"
 sphinx = "uv run --extra ubtrace sphinx-build -W --keep-going -b html . _build/html"
 
+# --- HTML SITE LOOK (`ubc build html` = `ubc script html`) ---
+# The useblocks identity: purple #583eff on light, neon #e4ff3e on dark, the
+# same pair the ubCode and Sphinx-Needs docs use. `_static/ubc-theme.css`
+# overrides only the documented `--ubc-*` tokens, so a ubc upgrade keeps working.
+# The logo pair is the battery mark in those two accents; the Sphinx / ubTrace
+# build keeps `_static/bms-logo.svg` (conf.py), which this table does not touch.
+[build.html]
+title = "BMS"
+extra_css = ["_static/ubc-theme.css"]
+logo = "_static/bms-logo-light.svg"
+logo_dark = "_static/bms-logo-dark.svg"
+favicon = "_static/bms-logo-light.svg"
+
 # Report templates and the committed evidence snapshots (JUnit, gaps) live in
 # `reports/` beside this file — the `[reports] directory` default — so the whole
 # documentation project, evidence included, is one tree.
