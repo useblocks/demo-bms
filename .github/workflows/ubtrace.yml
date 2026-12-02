@@ -14,10 +14,11 @@
 #                       and build treatment, but nothing it produces reaches
 #                       team.useblocks.com.
 #   push to feature/swtiched-to-propper-testresults
-#                    -> builds only, no upload, exactly like a demo branch. Any
-#                       `feature/*` ref is build-only in the version step below,
-#                       so listing another feature branch here is safe: it can
-#                       never be collapsed into "main" and published over it.
+#                    -> builds and publishes as version "demo-testreports"
+#                       (overwriting it). The one exception, by exact name; every
+#                       other `feature/*` ref is build-only in the version step
+#                       below, so it can never be collapsed into "main" and
+#                       published over it.
 #   pull request    -> builds only, no upload: the gate that a change keeps the
 #                       ubTrace export building warning-free before it lands.
 #   workflow_dispatch -> republish "main", or re-publish an old tag by name.
@@ -41,8 +42,8 @@ on:
       # `**`, not `*`: a single star stops at a slash, so it would match
       # `demo-cell-balancing` but miss `demo/cell-balancing`.
       - "demo**"
-      # Build-only, like demo** (see the header). Named exactly, not `feature/**`,
-      # so only this branch spends runner time; widen it when that is wanted.
+      # Publishes as "demo-testreports" (see the header). Named exactly, not
+      # `feature/**`, so only this branch spends runner time.
       - "feature/swtiched-to-propper-testresults"
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+*"
@@ -315,6 +316,7 @@ jobs:
           # since dispatch always reports `branch` however it was invoked.
           publish=true
           release=false
+          version=""
           if [[ "$ref" == demo* ]]; then
             publish=false
             if [[ ! "$ref" =~ ^demo[A-Za-z0-9._/-]*$ ]]; then
@@ -326,6 +328,14 @@ jobs:
             if [[ ! "$ref" =~ ^feature/[A-Za-z0-9._/-]+$ ]]; then
               echo "::error::Refusing to build: feature ref '$ref' contains characters that may not appear in a version path" >&2
               exit 1
+            fi
+            # The one feature branch that DOES publish, under a FIXED version name
+            # rather than its own: `demo-testreports` on team.useblocks.com. Matched
+            # by exact name, so no other feature branch can reach the upload. Remove
+            # this arm (and the trigger) once the branch is merged.
+            if [[ "$ref" == "feature/swtiched-to-propper-testresults" ]]; then
+              version="demo-testreports"
+              publish=true
             fi
           elif [[ "$ref" == "main" ]]; then
             :
@@ -349,7 +359,9 @@ jobs:
           # identifier", measured with ubt-sphinx 0.8.1), so a slashed branch —
           # `feature/foo`, `demo/foo` — is flattened to `feature-foo` here too. The
           # real branch name still travels, unflattened, as `git_branch` below.
-          echo "version=${ref//\//-}" >> "$GITHUB_OUTPUT"
+          # A version fixed above (the one publishing feature branch) wins.
+          [[ -z "$version" ]] && version="${ref//\//-}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
           echo "retention=$retention" >> "$GITHUB_OUTPUT"
           echo "pdf_name=bms-specs-${ref//\//-}" >> "$GITHUB_OUTPUT"
@@ -453,7 +465,8 @@ jobs:
           done 3< "$RUNNER_TEMP/variants.txt"
 
       - name: Upload to team.useblocks.com
-        # Pull requests, demo branches and feature/ branches build the artefact but never publish
+        # Pull requests, demo branches and feature/ branches (bar the one named in
+        # the version step, which publishes as demo-testreports) build the artefact but never publish
         # it. `steps.vars.outputs.publish` carries the demo half of that rule so
         # it holds however the demo branch was reached — a push, or a dispatch
         # naming it. To start publishing demo versions later, flip that flag —
