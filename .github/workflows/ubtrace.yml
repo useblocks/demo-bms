@@ -345,7 +345,11 @@ jobs:
           # Artifact names may not contain a slash, and `demo/foo` is an accepted
           # branch shape here (the `**` in the trigger matches it on purpose), so the
           # name — and only the name — flattens it.
-          echo "version=$ref" >> "$GITHUB_OUTPUT"
+          # The ubTrace builder rejects a `/` in the version ("ERROR: Invalid version
+          # identifier", measured with ubt-sphinx 0.8.1), so a slashed branch —
+          # `feature/foo`, `demo/foo` — is flattened to `feature-foo` here too. The
+          # real branch name still travels, unflattened, as `git_branch` below.
+          echo "version=${ref//\//-}" >> "$GITHUB_OUTPUT"
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
           echo "retention=$retention" >> "$GITHUB_OUTPUT"
           echo "pdf_name=bms-specs-${ref//\//-}" >> "$GITHUB_OUTPUT"
@@ -453,9 +457,8 @@ jobs:
         # it. `steps.vars.outputs.publish` carries the demo half of that rule so
         # it holds however the demo branch was reached — a push, or a dispatch
         # naming it. To start publishing demo versions later, flip that flag —
-        # but note a slashed branch name (`demo/foo`) then needs handling too:
-        # upload_ubtrace.sh locates the built version at exactly depth 3 under
-        # the build root, and such a name nests one level deeper.
+        # a slashed branch name (`demo/foo`) is already flattened to `demo-foo` by
+        # the version step, so it lands at the depth upload_ubtrace.sh expects.
         #
         # Every variant goes to the same version URL with `?overwrite=true`; the
         # dimensions inside each artefact keep the uploads apart on the server.
