@@ -13,7 +13,12 @@
 #   push to demo**  -> builds only, no upload. A demo branch gets the full gate
 #                       and build treatment, but nothing it produces reaches
 #                       team.useblocks.com.
-#   pull request     -> builds only, no upload: the gate that a change keeps the
+#   push to feature/swtiched-to-propper-testresults
+#                    -> builds only, no upload, exactly like a demo branch. Any
+#                       `feature/*` ref is build-only in the version step below,
+#                       so listing another feature branch here is safe: it can
+#                       never be collapsed into "main" and published over it.
+#   pull request    -> builds only, no upload: the gate that a change keeps the
 #                       ubTrace export building warning-free before it lands.
 #   workflow_dispatch -> republish "main", or re-publish an old tag by name.
 #                       Dispatching a demo branch builds without uploading too:
@@ -36,6 +41,9 @@ on:
       # `**`, not `*`: a single star stops at a slash, so it would match
       # `demo-cell-balancing` but miss `demo/cell-balancing`.
       - "demo**"
+      # Build-only, like demo** (see the header). Named exactly, not `feature/**`,
+      # so only this branch spends runner time; widen it when that is wanted.
+      - "feature/swtiched-to-propper-testresults"
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+*"
   pull_request:
@@ -43,7 +51,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: 'Git ref to build (tag name, "main", or a demo branch — a demo branch builds but does not publish)'
+        description: 'Git ref to build (tag name, "main", or a demo / feature/ branch — those build but do not publish)'
         required: true
         default: "main"
 
@@ -282,6 +290,11 @@ jobs:
             # for demo branches, so the version only names the build directory,
             # and naming it after the branch keeps a run log self-explanatory.
             ref="$GITHUB_REF_NAME"
+          elif [[ "$GITHUB_REF_NAME" == feature/* ]]; then
+            # Same as a demo branch: build-only, so keep its own name. Without
+            # this arm it would fall through to "main" below and be PUBLISHED
+            # as main, overwriting the real one.
+            ref="$GITHUB_REF_NAME"
           else
             ref="main"
           fi
@@ -308,12 +321,18 @@ jobs:
               echo "::error::Refusing to build: demo ref '$ref' contains characters that may not appear in a version path" >&2
               exit 1
             fi
+          elif [[ "$ref" == feature/* ]]; then
+            publish=false
+            if [[ ! "$ref" =~ ^feature/[A-Za-z0-9._/-]+$ ]]; then
+              echo "::error::Refusing to build: feature ref '$ref' contains characters that may not appear in a version path" >&2
+              exit 1
+            fi
           elif [[ "$ref" == "main" ]]; then
             :
           elif [[ "$ref" =~ ^v[0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9.+-]*$ ]]; then
             release=true
           else
-            echo "::error::Refusing to publish: ref '$ref' is neither 'main', a demo branch, nor v<MAJOR>.<MINOR>.<PATCH>[suffix]" >&2
+            echo "::error::Refusing to publish: ref '$ref' is neither 'main', a demo or feature/ branch, nor v<MAJOR>.<MINOR>.<PATCH>[suffix]" >&2
             exit 1
           fi
           # 7 days for everything that is not a tag. main and the demo branches are
@@ -430,7 +449,7 @@ jobs:
           done 3< "$RUNNER_TEMP/variants.txt"
 
       - name: Upload to team.useblocks.com
-        # Pull requests and demo branches build the artefact but never publish
+        # Pull requests, demo branches and feature/ branches build the artefact but never publish
         # it. `steps.vars.outputs.publish` carries the demo half of that rule so
         # it holds however the demo branch was reached — a push, or a dispatch
         # naming it. To start publishing demo versions later, flip that flag —
